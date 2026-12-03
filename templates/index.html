@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Connect 4 AI</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <h1>Connect 4 AI</h1>
+  <p class="sub">Play independently or play a loaded neural net.</p>
+
+  <div class="controls">
+    <label>Mode
+      <select id="mode">
+        <option value="pvp">Two players</option>
+        <option value="ai">Play the AI</option>
+      </select>
+    </label>
+    <label id="sideLabel">I play
+      <select id="side">
+        <option value="1">Red</option>
+        <option value="2">Yellow</option>
+      </select>
+    </label>
+    <label>Moves first
+      <select id="first">
+        <option value="1">Red</option>
+        <option value="2">Yellow</option>
+      </select>
+    </label>
+    <button class="btn" id="new" type="button">New game</button>
+    <span>
+      <input type="file" id="file" accept=".pth,.pt">
+      <label for="file" class="btn file-button">Upload model</label>
+    </span>
+  </div>
+  <p class="model" id="model">AI model: not loaded. Upload a trained .pth model to play against it.</p>
+
+  <p class="status" id="status" aria-live="polite"></p>
+  <div class="board" id="board"></div>
+  <div class="qrow" id="qrow" hidden></div>
+  <p class="qcap" id="qcap" hidden>The DQN's Q-value for each legal column on its last move. Higher values indicate the network's preference.</p>
+</main>
+
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

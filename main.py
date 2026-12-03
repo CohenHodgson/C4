@@ -1,4 +1,4 @@
-import os # for file save
+from pathlib import Path  # for checkpoint file paths
 import torch
 from torch import nn
 import torch.optim as optim
@@ -7,6 +7,7 @@ import random
 import math
 import time
 
+MODEL_PATH = Path(__file__).resolve().parent / "models" / "connect4_model.pth"  # CHANGE ME to select another checkpoint
 
 '''
 NEXT: 
@@ -366,6 +367,24 @@ def get_state(board, player):
 
     return torch.tensor(state, dtype=torch.float32).unsqueeze(0)
 
+
+def choose_ai_action(board, player):
+    legal_actions = get_legal_actions(board)
+    if not legal_actions:
+        return None
+
+    state = get_state(board, player).to(device)
+    with torch.no_grad():
+        q_values = policy_net(state)[0].clone()
+
+    # Prevent full columns from being selected.
+    for column in range(n_actions):
+        if column not in legal_actions:
+            q_values[column] = float("-inf")
+
+    return int(q_values.argmax().item())
+
+
 def show_board():
     for row in board:
         print(row)
@@ -468,132 +487,119 @@ def train_ai(num_games):
             print(f"Finished {episode + 1}/{num_games} games")
 
 
-game = True
 
-print("Do you want to fight another player, or an AI?")
+def play_terminal_game():
+    game = True
 
-enemy = input()
+    print("Do you want to fight another player, or an AI?")
 
-if enemy == "Player":
+    enemy = input()
 
-    print("Are you player 1 or 2?")
-    answer = input()
+    if enemy == "Player":
 
-    if answer == "1":
+        print("Are you player 1 or 2?")
+        answer = input()
+
+        if answer == "1":
+            player = 1
+        elif answer == "2":
+            player = 2
+        else:
+            print("Invalid player.")
+            game = False
+
+    elif enemy == "AI": # updated. allows player to choose to train an AI instead of training one on start.
+        print("Do you wish to train a new AI, or use a pre-trained one? (enter: train/use).\n\nWARNING: unless you have changed the path, this will overwrite saved model.")
+        choice = input()
+        if choice == "train":
+        
+            start = time.perf_counter()
+
+            train_ai(50000)  # CHANGE ME
+
+            MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+            torch.save(policy_net.state_dict(), MODEL_PATH)  # save trained model
+            print(f"Model saved to {MODEL_PATH}")
+
+            elapsed = time.perf_counter() - start
+            print(f"Training completed in {elapsed:.1f} seconds")
+            board = [
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0] ] # clears board after training
+
+
+        elif choice == "use":
+            if MODEL_PATH.exists():
+                policy_net.load_state_dict(
+                    torch.load(MODEL_PATH, map_location=device, weights_only=True)
+                )
+
+            else:
+                print(f"Pre-trained model not found: {MODEL_PATH}")
+                game = False
+        ai = 2
         player = 1
-    elif answer == "2":
-        player = 2
+
     else:
-        print("Invalid player.")
+        print("Please enter either 'AI' or 'Player'")
         game = False
 
-elif enemy == "AI": # updated. allows player to choose to train an AI instead of training one on start.
-    print("Do you wish to train a new AI, or use a pre-trained one? (enter: train/use).\n\nWARNING: unless you have changed the path, this will overwrite saved model.")
-    choice = input()
-    if choice == "train":
-        
-        start = time.perf_counter()
 
-        train_ai(50000)  # CHANGE ME
+    while game:
 
-        torch.save(policy_net.state_dict(), "connect4_model.pth")  # save trained model
+        print(f"Select a column. Player {player}:")
+        show_board()
 
-        print("Model saved. In connect4/path") 
+        if enemy == "AI" and player == ai:
 
-        end = time.perf_counter() - start
+            column_num = choose_ai_action(board, player)
 
-        
-        print(str(end - start) + " seconds")
-        board = [
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0] ] # clears board after training
-
-
-    elif choice == "use":
-        if os.path.exists("connect4_model.pth"):
-
-            policy_net.load_state_dict(torch.load("50k.pth", map_location=device, weights_only=True)) # CHANGE ME
+            print(f"AI chooses column {column_num + 1}")
 
         else:
 
-            print("Please enter 'train' or 'use'")
+            try:
+                column_num = int(input()) - 1
 
-            game = False
-    ai = 2
-    player = 1
+            except ValueError:
+                print("Please enter a valid column number, 1-7")
+                continue
 
-else:
-    print("Please enter either 'AI' or 'Player'")
-    game = False
-
-
-while game:
-
-    print(f"Select a column. Player {player}:")
-    show_board()
-
-    if enemy == "AI" and player == ai:
-
-        state = get_state(board, player)
-
-        legal_actions = get_legal_actions(board)
-
-        with torch.no_grad():
-            q_values = policy_net(state.to(device))[0]
-
-            # Prevent full columns from being selected
-            for column in range(7):
-                if column not in legal_actions:
-                    q_values[column] = float("-inf")
-
-            column_num = q_values.argmax().item()
-
-        print(f"AI chooses column {column_num + 1}")
-
-    else:
-
-        try:
-            column_num = int(input()) - 1
-
-        except ValueError:
+        if column_num not in range(7):
             print("Please enter a valid column number, 1-7")
             continue
 
-    if column_num not in range(7):
-        print("Please enter a valid column number, 1-7")
-        continue
+        choices = []
 
-    choices = []
+        for row in range(6):
+            if board[row][column_num] == 0:
+                choices.append(row)
 
-    for row in range(6):
-        if board[row][column_num] == 0:
-            choices.append(row)
+        if not choices:
+            print("That column is full.")
+            continue
 
-    if not choices:
-        print("That column is full.")
-        continue
+        row = choices[-1]
+        board[row][column_num] = player
+        winner = check_win(board, (row, column_num))
 
-    row = choices[-1]
-    board[row][column_num] = player
-    winner = check_win(board, (row, column_num))
+        if winner != 0:
+            show_board()
+            print(f"Player {winner} wins!")
+            game = False
+            continue
 
-    if winner != 0:
-        show_board()
-        print(f"Player {winner} wins!")
-        game = False
-        continue
+        if not get_legal_actions(board):
+            show_board()
+            print("Draw!")
+            game = False
+            continue
 
-    if not get_legal_actions(board):
-        show_board()
-        print("Draw!")
-        game = False
-        continue
-
-    if player == 1:
-        player = 2
-    else:
-        player = 1
+        if player == 1:
+            player = 2
+        else:
+            player = 1
