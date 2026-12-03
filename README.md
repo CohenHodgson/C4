@@ -21,8 +21,8 @@ View "noCom.py" for the un-commented code.
 Alternatively, you can now open the `index.html` file and play through your browser. Training models still needs to be done through the python interface.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+python3 -m venv tor
+source tor/bin/activate        # Windows: tor\Scripts\activate
 pip install torch
 ```
 
